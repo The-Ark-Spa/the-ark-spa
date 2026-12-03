@@ -104,6 +104,7 @@ class MainActivity : FragmentActivity() {
                     try {
                         if (firstEnrollment) {
                             bindingStore.bindThisInstall()
+                            firstEnrollment = false
                         } else if (!bindingStore.verifyThisInstall()) {
                             securityMessage =
                                 "This device authorization could not be verified. Access remains locked. Reinstall the app to enroll this device again."
