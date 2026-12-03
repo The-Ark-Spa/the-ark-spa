@@ -1,0 +1,22 @@
+{
+  "id": "./personal-admin-app.html",
+  "name": "The Ark Spa — Personal Admin",
+  "short_name": "Ark Admin",
+  "description": "Private personal control app for The Ark Spa & Salon.",
+  "lang": "en-IN",
+  "start_url": "./personal-admin-app.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#073f2d",
+  "theme_color": "#073f2d",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "./ark-admin-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Open Admin Panel", "short_name": "Admin", "url": "./admin.worker.html" },
+    { "name": "Preview Website", "short_name": "Website", "url": "./index.worker.html" }
+  ]
+}
