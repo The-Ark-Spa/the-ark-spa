@@ -2,14 +2,15 @@ name: Personal Admin Android Build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
-      - "personal-admin/native-android/**"
-      - ".github/workflows/personal-admin-android.yml"
+      - personal-admin/native-android/**
+      - .github/workflows/personal-admin-android.yml
   pull_request:
     paths:
-      - "personal-admin/native-android/**"
-      - ".github/workflows/personal-admin-android.yml"
+      - personal-admin/native-android/**
+      - .github/workflows/personal-admin-android.yml
   workflow_dispatch:
 
 permissions:
@@ -33,25 +34,27 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Verify preinstalled Android SDK
+      - name: Verify Android SDK manager
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME"
-          find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f -print
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          command -v sdkmanager
+          sdkmanager --version
 
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+        run: |
+          yes | sdkmanager --licenses
 
       - name: Install required Android SDK packages
-        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.9'
 
       - name: Verify Gradle configuration
         run: gradle projects
