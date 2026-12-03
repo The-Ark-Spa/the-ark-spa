@@ -33,3 +33,8 @@ The debug APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
 - Release signing and device installation testing.
 
 No feature is presented as functional until its real data flow and failure paths are implemented and tested.
+
+
+## Automated verification
+
+The repository workflow `.github/workflows/personal-admin-android.yml` runs Android lint, unit tests, and a debug APK build when this project changes. The generated APK is uploaded as a short-lived workflow artifact. A successful GitHub Pages deployment is not evidence that this native Android project compiles.
