@@ -1,5 +1,15 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Cache-Control" content="no-store"><title>Opening The Ark Personal Admin…</title></head>
-<body><p>Opening The Ark Personal Admin…</p><script>
-(async()=>{try{if('serviceWorker'in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const reg of regs){const workers=[reg.active,reg.waiting,reg.installing].filter(Boolean);if(workers.some(w=>new URL(w.scriptURL).pathname.endsWith('/ark-admin-app-sw.js'))){await reg.unregister()}}if('caches'in window){await caches.delete('ark-personal-admin-shell-v1')}}}finally{location.replace('./personal-admin/index.html')}})();
-</script><noscript><a href="./personal-admin/index.html">Open Personal Admin</a></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Opening The Ark Personal Admin…</title>
+</head>
+<body>
+<p>Opening The Ark Personal Admin…</p>
+<script>location.replace('./personal-admin/index.html');</script>
+<noscript><a href="./personal-admin/index.html">Open Personal Admin</a></noscript>
+</body>
+</html>
