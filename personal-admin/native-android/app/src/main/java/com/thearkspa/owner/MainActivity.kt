@@ -5,7 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -78,7 +78,7 @@ private const val ArkLogoUrl =
 private const val ArkBuddhaHeroUrl =
     "https://raw.githubusercontent.com/The-Ark-Spa/the-ark-spa/main/assets/ark-buddha-hero-wide.jpg"
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private lateinit var bindingStore: DeviceBindingStore
     private lateinit var biometricPrompt: BiometricPrompt
     private var isUnlocked by mutableStateOf(false)
