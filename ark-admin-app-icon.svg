@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#073f2d"/><stop offset="1" stop-color="#021e16"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5df9b"/><stop offset="1" stop-color="#c99a3a"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/><rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="url(#gold)" stroke-width="5" opacity=".8"/>
+<path d="M256 88 113 398h53l90-198 90 198h53L256 88Z" fill="url(#gold)"/><path d="M191 300h130" stroke="#f8edcf" stroke-width="15" stroke-linecap="round"/><circle cx="256" cy="254" r="11" fill="#073f2d" stroke="#f8edcf" stroke-width="5"/>
+<text x="256" y="451" text-anchor="middle" font-family="Georgia,serif" font-size="30" letter-spacing="8" fill="#f8edcf">ARK</text></svg>
