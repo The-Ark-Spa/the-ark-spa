@@ -35,6 +35,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME"
+          find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f -print
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
 
