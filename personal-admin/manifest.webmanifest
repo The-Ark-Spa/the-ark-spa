@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "The Ark Spa — Personal Admin",
+  "name": "The Ark Spa — Admin App",
   "short_name": "Ark Admin",
-  "description": "Private personal shortcut for The Ark Spa & Salon.",
+  "description": "Private mobile Admin App for The Ark Spa & Salon.",
   "lang": "en-IN",
   "start_url": "./index.html",
   "scope": "./",
@@ -20,22 +20,10 @@
   ],
   "icons": [
     {
-      "src": "../ark-admin-app-icon.svg",
+      "src": "../assets/ark-logo-reference.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "Open Admin Panel",
-      "short_name": "Admin",
-      "url": "../admin.html"
-    },
-    {
-      "name": "Preview Website",
-      "short_name": "Website",
-      "url": "../index.html"
     }
   ]
 }
