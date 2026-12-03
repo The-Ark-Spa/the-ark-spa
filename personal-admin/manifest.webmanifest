@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "The Ark Spa — Personal Admin",
   "short_name": "Ark Admin",
-  "description": "Private personal control app for The Ark Spa & Salon.",
+  "description": "Private personal shortcut for The Ark Spa & Salon.",
   "lang": "en-IN",
   "start_url": "./index.html",
   "scope": "./",
@@ -30,12 +30,12 @@
     {
       "name": "Open Admin Panel",
       "short_name": "Admin",
-      "url": "../admin.worker.html"
+      "url": "../admin.html"
     },
     {
       "name": "Preview Website",
       "short_name": "Website",
-      "url": "../index.worker.html"
+      "url": "../index.html"
     }
   ]
 }
