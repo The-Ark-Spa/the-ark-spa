@@ -9,6 +9,8 @@ import android.webkit.*
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -484,14 +486,26 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     } }
     var message by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
+    var imageField by remember { mutableStateOf<String?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            imageField?.let { values[it] = uri.toString() }
+        }
+        imageField = null
+    }
     if (showPreview) AlertDialog(onDismissRequest = { showPreview = false }, title = { Text("Local Preview · " + title) }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { fields.forEach { field -> val value = values[field].orEmpty(); if (value.isNotBlank()) { Text(field, color = ArkMuted, fontSize = 10.sp); Text(value, color = ArkInk, fontSize = 13.sp) } } } }, confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } })
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader("Edit " + title, "Update information", back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fields.forEach { field ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(field, color = ArkInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(field, color = ArkInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (field.contains("image", true) || field.contains("url", true)) TextButton(onClick = { imageField = field; imagePicker.launch(arrayOf("image/*")) }) { Icon(Icons.Rounded.PhotoLibrary, null); Text("Choose image") }
+                    }
                     OutlinedTextField(value = values[field] ?: "", onValueChange = { values[field] = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (id == "therapies" && field == "Type") "Therapy or Service" else "Enter " + field.lowercase()) }, minLines = if (field.contains("Description") || field.contains("Text") || field.contains("Message") || field.contains("Labels")) 2 else 1, shape = RoundedCornerShape(12.dp))
+                    if ((field.contains("image", true) || field.contains("url", true)) && !values[field].isNullOrBlank()) AsyncImage(model = values[field], contentDescription = field + " preview", modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = ContentScale.Crop)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
