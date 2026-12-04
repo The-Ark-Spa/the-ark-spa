@@ -364,7 +364,11 @@ private fun OverviewPage(back: () -> Unit) {
 }
 
 @Composable
-private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit) {\n    val context = LocalContext.current\n    val repository = remember { LocalAdminRepository(context) }\n    var refresh by remember { mutableIntStateOf(0) }\n    val records = remember(item.id, refresh) { repository.all(item.id) }
+private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val repository = remember { LocalAdminRepository(context) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val records = remember(item.id, refresh) { repository.all(item.id) }
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
     val choices = when (item.id) {
@@ -412,7 +416,9 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
 }
 
 @Composable
-private fun EditPage(id: String, recordId: String?, back: () -> Unit) {\n    val context = LocalContext.current\n    val repository = remember { LocalAdminRepository(context) }
+private fun EditPage(id: String, recordId: String?, back: () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember { LocalAdminRepository(context) }
     val section = adminSections.firstOrNull { it.id == id }
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
@@ -427,7 +433,8 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit) {\n    val
         "branding" -> listOf("Logo Image", "Buddha Hero Image", "Banner Image")
         else -> listOf("Footer Text", "Copyright Text", "Links", "Section Visibility", "Display Order")
     }
-    val existing = remember(id, recordId) { recordId?.let { key -> repository.all(id).firstOrNull { it.optString("id") == key } } }\n    val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply { existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) } } }
+    val existing = remember(id, recordId) { recordId?.let { key -> repository.all(id).firstOrNull { it.optString("id") == key } } }
+    val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply { existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) } } }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader("Edit " + title, "Update information", back)
