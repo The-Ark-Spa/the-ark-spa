@@ -1,0 +1,46 @@
+package com.thearkspa.owner
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RatePolicyTest {
+    @Test
+    fun defaultModeUsesPermanentRate() {
+        assertEquals("1200", effectiveRate("1200", "900", "Default"))
+    }
+
+    @Test
+    fun manualModeUsesTemporaryOverride() {
+        assertEquals("900", effectiveRate("1200", "900", "Manual"))
+    }
+
+    @Test
+    fun emptyManualOverrideNeverHidesPermanentRate() {
+        assertEquals("1200", effectiveRate("1200", "", "Manual"))
+    }
+
+    @Test
+    fun disablingManualModeClearsOverrideButKeepsPermanentRate() {
+        val fields = mutableMapOf(
+            "Permanent Default Rate (₹)" to "1200",
+            "Manual Rate (₹)" to "900",
+            "Rate Mode" to "Manual"
+        )
+        updateRateMode(fields, false)
+        assertEquals("1200", fields["Permanent Default Rate (₹)"])
+        assertEquals("Default", fields["Rate Mode"])
+        assertEquals(null, fields["Manual Rate (₹)"])
+    }
+
+    @Test
+    fun enablingManualModeDoesNotChangePermanentRate() {
+        val fields = mutableMapOf(
+            "Permanent Default Rate (₹)" to "1200",
+            "Manual Rate (₹)" to "900"
+        )
+        updateRateMode(fields, true)
+        assertEquals("1200", fields["Permanent Default Rate (₹)"])
+        assertEquals("900", fields["Manual Rate (₹)"])
+        assertEquals("Manual", fields["Rate Mode"])
+    }
+}
