@@ -13,3 +13,21 @@ internal fun isValidBookingDate(value: String): Boolean =
 
 internal fun isValidBookingTime(value: String): Boolean =
     try { LocalTime.parse(value); true } catch (_: Exception) { false }
+
+internal fun isPositiveAmount(value: String): Boolean =
+    value.replace(",", "").replace("%", "").toDoubleOrNull()?.let { it > 0.0 } == true
+
+internal fun isValidDiscountValue(value: String, discountType: String): Boolean {
+    val amount = value.replace(",", "").replace("%", "").toDoubleOrNull() ?: return false
+    if (amount <= 0.0) return false
+    return if (discountType.contains("percent", true) || discountType.contains("%")) amount <= 100.0 else true
+}
+
+internal fun isValidOptionalIsoDate(value: String): Boolean =
+    value.isBlank() || isValidBookingDate(value)
+
+internal fun isValidTimeRange(opening: String, closing: String): Boolean {
+    val start = try { LocalTime.parse(opening) } catch (_: Exception) { return false }
+    val end = try { LocalTime.parse(closing) } catch (_: Exception) { return false }
+    return end.isAfter(start)
+}
