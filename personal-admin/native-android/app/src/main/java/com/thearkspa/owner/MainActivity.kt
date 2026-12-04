@@ -399,13 +399,13 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                 choices.forEachIndexed { i, label -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, fontSize = 11.sp) }) }
             }
             OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(13.dp))
+            val visibleRecords = records.filter { obj ->
+                val type = obj.optString("Type", obj.optString("Category"))
+                item.id != "therapies" || (if (tab == 1) type.equals("Service", true) else !type.equals("Service", true))
+            }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Manage " + (choices.getOrNull(tab) ?: item.title), color = ArkInk, fontWeight = FontWeight.Bold)
                 Text(description(item.id), color = ArkMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                val visibleRecords = records.filter { obj ->
-                    val type = obj.optString("Type", obj.optString("Category"))
-                    item.id != "therapies" || (if (tab == 1) type.equals("Service", true) else !type.equals("Service", true))
-                }
                 Text("${visibleRecords.size} ${choices.getOrNull(tab)?.lowercase() ?: "saved"} record(s) on this device", color = ArkGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Button(onClick = { open("form:" + item.id + ":new" + if (item.id == "therapies") ":" + if (tab == 1) "Service" else "Therapy" else "") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
