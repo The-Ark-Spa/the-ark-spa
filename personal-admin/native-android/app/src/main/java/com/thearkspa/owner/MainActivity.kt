@@ -413,7 +413,12 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                     Text("Tap Add New to create the first entry. Saved entries remain available on this device.", color = ArkMuted, fontSize = 11.sp)
                 }
             }
-            records.filter { obj -> search.isBlank() || obj.toString().contains(search, true) }.forEach { record ->
+            records.filter { obj ->
+                val type = obj.optString("Type", obj.optString("Category"))
+                val matchesType = item.id != "therapies" ||
+                    (if (tab == 1) type.contains("service", true) else !type.contains("service", true))
+                matchesType && (search.isBlank() || obj.toString().contains(search, true))
+            }.forEach { record ->
                 val display = record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") && record.optString(it).isNotBlank() }
                 PremiumCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -437,7 +442,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit) {
     val section = adminSections.firstOrNull { it.id == id }
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
-        "therapies" -> listOf("Name", "Description", "Benefits", "Duration", "Price (₹)", "Display Order")
+        "therapies" -> listOf("Type (Therapy or Service)", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Display Order")
         "rates" -> listOf("Item / Package Name", "Price (₹)", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
         "gallery" -> listOf("Image Title", "Description", "Category", "Display Order")
