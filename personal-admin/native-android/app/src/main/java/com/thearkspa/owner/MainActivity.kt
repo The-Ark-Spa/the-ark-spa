@@ -428,6 +428,29 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                         IconButton(onClick = { open("form:" + item.id + ":" + record.optString("id")) }) { Icon(Icons.Rounded.Edit, "Edit", tint = ArkGreen) }
                         IconButton(onClick = { repository.delete(item.id, record.optString("id")); refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
                     }
+                    if (item.id == "rates") {
+                        val isManual = record.optString("Rate Mode", "Default").equals("Manual", true)
+                        val permanent = record.optString("Permanent Default Rate (₹)")
+                        val manual = record.optString("Manual Rate (₹)")
+                        Text("Permanent default: " + permanent.ifBlank { "Not set" }, color = ArkMuted, fontSize = 11.sp)
+                        Text("Website rate: " + (if (isManual && manual.isNotBlank()) manual else permanent).ifBlank { "Not set" }, color = ArkGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isManual) "Manual Rate" else "Default Rate", color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Switch(checked = isManual, onCheckedChange = { enabled ->
+                                val fields = record.keys().asSequence().filter { it !in listOf("id", "updatedAt") }.associateWith { record.optString(it) }.toMutableMap()
+                                fields["Rate Mode"] = if (enabled) "Manual" else "Default"
+                                repository.save("rates", record.optString("id"), fields)
+                                refresh++
+                            })
+                        }
+                        if (isManual) TextButton(onClick = {
+                            val fields = record.keys().asSequence().filter { it !in listOf("id", "updatedAt") && it != "Manual Rate (₹)" }.associateWith { record.optString(it) }.toMutableMap()
+                            fields["Rate Mode"] = "Default"
+                            repository.save("rates", record.optString("id"), fields)
+                            refresh++
+                        }) { Text("Remove manual rate · Restore default", color = ArkGreen) }
+                    }
+                    }
                 }
             }
         }
@@ -442,7 +465,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
         "therapies" -> listOf("Type", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Image URL", "Visible on Website", "Display Order")
-        "rates" -> listOf("Item / Package Name", "Price (₹)", "Duration", "Description")
+        "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Rate Mode", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
         "gallery" -> listOf("Image Title", "Description", "Category", "Display Order")
         "content" -> listOf("Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
@@ -456,6 +479,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply {
         existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) }
         if (id == "therapies" && existing == null) put("Type", initialType ?: "Therapy")
+        if (id == "rates" && existing == null) put("Rate Mode", "Default")
     } }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(ArkCream)) {
@@ -473,6 +497,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
                     if (id == "therapies" && values["Name"].isNullOrBlank()) message = "Please enter a name before saving."
                     else {
                         if (id == "therapies") values["Type"] = if (values["Type"].equals("Service", true)) "Service" else "Therapy"
+                        if (id == "rates") values["Rate Mode"] = if (values["Rate Mode"].equals("Manual", true)) "Manual" else "Default"
                         repository.save(id, recordId, values.toMap())
                         message = "Saved on this device. GitHub publishing is not connected yet."
                     }
