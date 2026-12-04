@@ -43,4 +43,31 @@ class RatePolicyTest {
         assertEquals("900", fields["Manual Rate (₹)"])
         assertEquals("Manual", fields["Rate Mode"])
     }
+    @Test
+    fun acceptsTenDigitIndianMobileNumber() {
+        assertEquals(true, isValidIndianMobile("9876543210"))
+    }
+
+    @Test
+    fun acceptsIndianCountryCodeMobileNumber() {
+        assertEquals(true, isValidIndianMobile("+91 98765 43210"))
+    }
+
+    @Test
+    fun rejectsInvalidMobileNumber() {
+        assertEquals(false, isValidIndianMobile("12345"))
+    }
+
+    @Test
+    fun validatesIsoBookingDate() {
+        assertEquals(true, isValidBookingDate("2026-12-04"))
+        assertEquals(false, isValidBookingDate("04-12-2026"))
+    }
+
+    @Test
+    fun validatesBookingTime() {
+        assertEquals(true, isValidBookingTime("14:30"))
+        assertEquals(false, isValidBookingTime("25:90"))
+    }
+
 }
