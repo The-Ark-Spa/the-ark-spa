@@ -98,7 +98,7 @@ class MainActivity : FragmentActivity() {
         })
         setContent {
             MaterialTheme {
-                if (isUnlocked) ArkOwnerApp()
+                if (isUnlocked) ArkOwnerApp(onLock = { isUnlocked = false; securityMessage = "Owner app locked by request." })
                 else OwnerLockScreen(firstEnrollment, securityMessage, ::authenticateOwner) {
                     startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
                 }
@@ -221,7 +221,7 @@ private fun OwnerLockScreen(first: Boolean, message: String, authenticate: () ->
 }
 
 @Composable
-private fun ArkOwnerApp() {
+private fun ArkOwnerApp(onLock: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val stack = remember { mutableStateListOf("dashboard") }
     val page = stack.last()
@@ -250,7 +250,7 @@ private fun ArkOwnerApp() {
         }
     }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    BackHandler(enabled = stack.size > 1 || (tab == 0 && canWebBack)) {
+    BackHandler(enabled = (tab == 1 && stack.size > 1) || (tab == 0 && canWebBack)) {
         if (stack.size > 1) back()
         else if (web.canGoBack()) { web.goBack(); canWebBack = web.canGoBack() }
     }
@@ -268,7 +268,7 @@ private fun ArkOwnerApp() {
                 0 -> AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = { if (it.url == null) it.loadUrl(ArkWebsiteUrl) })
                 1 -> AdminRouter(page, ::back, { stack.add(it) }, { dataRevision++ }, dataRevision)
                 2 -> BookingManager(context)
-                else -> SettingsManager(context)
+                else -> SettingsManager(context, onLock)
             }
         }
     }
@@ -647,7 +647,7 @@ private fun BookingManager(context: Context) {
 }
 
 @Composable
-private fun SettingsManager(context: Context) {
+private fun SettingsManager(context: Context, onLock: () -> Unit) {
     val repo = remember { LocalAdminRepository(context) }
     var message by remember { mutableStateOf("") }
     var restoreText by remember { mutableStateOf("") }
@@ -657,6 +657,7 @@ private fun SettingsManager(context: Context) {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Device security", color = ArkInk, fontWeight = FontWeight.Bold)
                 Text("System biometric / device credential lock is enabled. App locks when moved to background. Screenshots are blocked.", color = ArkMuted, fontSize = 11.sp)
+                OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Lock, null); Text("Lock Owner App Now") }
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("GitHub connection", color = ArkInk, fontWeight = FontWeight.Bold)
