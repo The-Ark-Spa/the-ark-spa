@@ -711,6 +711,22 @@ private fun SettingsManager(context: Context, onLock: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var restoreText by remember { mutableStateOf("") }
     var confirmRestore by remember { mutableStateOf(false) }
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { output -> output.write(repo.exportAll().toByteArray(Charsets.UTF_8)) }
+                message = "Backup file saved successfully."
+            } catch (_: Exception) { message = "Could not save backup file. Try another location." }
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                restoreText = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                message = if (restoreText.isNotBlank()) "Backup file loaded. Review and tap Restore Backup." else "Selected backup file is empty."
+            } catch (_: Exception) { message = "Could not read the selected backup file." }
+        }
+    }
     if (confirmRestore) AlertDialog(
         onDismissRequest = { confirmRestore = false },
         title = { Text("Replace local app data?") },
@@ -739,11 +755,9 @@ private fun SettingsManager(context: Context, onLock: () -> Unit) {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Backup & Restore", color = ArkInk, fontWeight = FontWeight.Bold)
                 Text("This backup contains app-local records only, not website data.", color = ArkMuted, fontSize = 10.sp)
-                Button(onClick = {
-                    val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "The Ark Spa Owner App Backup"); putExtra(Intent.EXTRA_TEXT, repo.exportAll()) }
-                    context.startActivity(Intent.createChooser(send, "Save or share backup")); message = "Backup export opened."
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Backup, null); Text("Export Backup") }
-                OutlinedTextField(restoreText, { restoreText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Paste backup JSON to restore") }, minLines = 3)
+                Button(onClick = { backupExportLauncher.launch("the-ark-spa-owner-backup.json") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Backup, null); Text("Save Backup File") }
+                OutlinedButton(onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.FolderOpen, null); Text("Choose Backup File") }
+                OutlinedTextField(restoreText, { restoreText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Backup JSON · loaded file or paste") }, minLines = 3)
                 OutlinedButton(onClick = { confirmRestore = true }, modifier = Modifier.fillMaxWidth(), enabled = restoreText.isNotBlank()) { Icon(Icons.Rounded.Restore, null); Text("Restore Backup") }
                 if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
             }
