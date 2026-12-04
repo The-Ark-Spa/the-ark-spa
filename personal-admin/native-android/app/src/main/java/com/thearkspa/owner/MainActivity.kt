@@ -567,7 +567,7 @@ private fun BookingManager(context: Context) {
                 Button(onClick = {
                     if (name.isBlank() || phone.isBlank() || date.isBlank() || time.isBlank()) message = "Name, phone, date and time are required."
                     else {
-                        repo.save("appointments", editingId, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to (editingId?.let { key -> records.firstOrNull { it.optString("id") == key }?.optString("Status") } ?: "Pending"))
+                        repo.save("appointments", editingId, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to (editingId?.let { key -> records.firstOrNull { it.optString("id") == key }?.optString("Status") } ?: "Pending")))
                         name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; editingId = null; message = "Appointment saved on this device."; refresh++
                     }
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Text("Save Appointment") }
