@@ -152,7 +152,7 @@ private val adminSections = listOf(
 
 @Composable
 private fun OwnerLockScreen(first: Boolean, message: String, authenticate: () -> Unit, settings: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ArkGreen, ArkDeep, Color(0xFF03170F))).padding(26.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ArkGreen, ArkDeep, Color(0xFF03170F)))).padding(26.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AsyncImage(ArkLogoUrl, "The Ark Spa logo", Modifier.size(76.dp), contentScale = ContentScale.Fit)
             Spacer(Modifier.height(20.dp))
