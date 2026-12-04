@@ -708,12 +708,13 @@ private fun BookingManager(context: Context) {
                     }
                 }
             }
-            if (visibleBookings.isEmpty()) Text("No appointments match this search or filter.", color = ArkMuted, fontSize = 11.sp)
+            if (visibleBookings.isEmpty()) Text(if (records.isEmpty()) "No appointments have been added yet." else "No appointments match this search or filter.", color = ArkMuted, fontSize = 11.sp)
             visibleBookings.forEach { item ->
                 PremiumCard(Modifier.fillMaxWidth()) {
                     Text(item.optString("Customer"), color = ArkInk, fontWeight = FontWeight.Bold)
                     Text(item.optString("Phone") + " · " + item.optString("Service"), color = ArkMuted, fontSize = 11.sp)
                     Text(item.optString("Date") + " at " + item.optString("Time"), color = ArkMuted, fontSize = 11.sp)
+                    if (item.optString("Notes").isNotBlank()) Text("Notes: " + item.optString("Notes"), color = ArkMuted, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var expanded by remember(item.optString("id")) { mutableStateOf(false) }
                         Box {
