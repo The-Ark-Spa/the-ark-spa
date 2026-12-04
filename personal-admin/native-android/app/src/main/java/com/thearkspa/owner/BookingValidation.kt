@@ -31,3 +31,12 @@ internal fun isValidTimeRange(opening: String, closing: String): Boolean {
     val end = try { LocalTime.parse(closing) } catch (_: Exception) { return false }
     return end.isAfter(start)
 }
+
+internal fun isValidOfferDateRange(from: String, until: String): Boolean {
+    if (!isValidOptionalIsoDate(from) || !isValidOptionalIsoDate(until)) return false
+    if (from.isBlank() || until.isBlank()) return true
+    return try { !LocalDate.parse(from).isAfter(LocalDate.parse(until)) } catch (_: Exception) { false }
+}
+
+internal fun isValidOptionalPositiveAmount(value: String): Boolean =
+    value.isBlank() || isPositiveAmount(value)
