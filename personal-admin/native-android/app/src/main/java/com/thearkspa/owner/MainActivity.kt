@@ -42,6 +42,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.time.LocalDate
+import java.time.LocalTime
 
 private val ArkDeep = Color(0xFF073F2D)
 private val ArkGreen = Color(0xFF0D5A41)
@@ -605,7 +607,15 @@ private fun BookingManager(context: Context) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
+    var bookingSearch by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf("All") }
+    var statusMenuExpanded by remember { mutableStateOf(false) }
     val records = remember(refresh) { repo.all("appointments") }
+    val visibleBookings = records.filter { item ->
+        val matchesSearch = bookingSearch.isBlank() || item.toString().contains(bookingSearch, true)
+        val matchesStatus = statusFilter == "All" || item.optString("Status", "Pending").equals(statusFilter, true)
+        matchesSearch && matchesStatus
+    }
     if (pendingDeleteId != null) AlertDialog(
         onDismissRequest = { pendingDeleteId = null },
         title = { Text("Delete appointment?") },
@@ -618,8 +628,8 @@ private fun BookingManager(context: Context) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Booking destinations", color = ArkInk, fontWeight = FontWeight.Bold)
-                Text("Local settings only. Live website and WhatsApp delivery are not connected.", color = ArkMuted, fontSize = 10.sp)
-                listOf("WhatsApp Booking", "Website Appointment", "App Booking").forEach { label ->
+                Text("Choose the owner-managed booking channels. These switches are saved locally; live website delivery is not connected.", color = ArkMuted, fontSize = 10.sp)
+                listOf("WhatsApp Booking", "Website Appointment").forEach { label ->
                     val saved = repo.all("booking_preferences").firstOrNull { it.optString("Destination") == label }
                     var enabled by remember(label) { mutableStateOf(saved?.optString("Enabled")?.toBooleanStrictOrNull() ?: (label == "WhatsApp Booking")) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -637,7 +647,14 @@ private fun BookingManager(context: Context) {
                 OutlinedTextField(time, { time = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Time") }, singleLine = true)
                 OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes") })
                 Button(onClick = {
+                    val phoneDigits = phone.filter { it.isDigit() }
+                    val validPhone = phoneDigits.length == 10 || (phoneDigits.length == 12 && phoneDigits.startsWith("91"))
+                    val validDate = try { LocalDate.parse(date); true } catch (_: Exception) { false }
+                    val validTime = try { LocalTime.parse(time); true } catch (_: Exception) { false }
                     if (name.isBlank() || phone.isBlank() || date.isBlank() || time.isBlank()) message = "Name, phone, date and time are required."
+                    else if (!validPhone) message = "Enter a valid 10-digit mobile number (or 91 + 10 digits)."
+                    else if (!validDate) message = "Enter the date in YYYY-MM-DD format."
+                    else if (!validTime) message = "Enter a valid time, for example 10:30 or 14:00."
                     else {
                         repo.save("appointments", editingId, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to (editingId?.let { key -> records.firstOrNull { it.optString("id") == key }?.optString("Status") } ?: "Pending")))
                         name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; editingId = null; message = "Appointment saved on this device."; refresh++
@@ -647,7 +664,20 @@ private fun BookingManager(context: Context) {
                 if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
             }
             Text("Appointment Register (" + records.size + ")", color = ArkDeep, fontWeight = FontWeight.Bold)
-            records.forEach { item ->
+            OutlinedTextField(bookingSearch, { bookingSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search customer, phone or service") }, leadingIcon = { Icon(Icons.Rounded.Search, null) })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Filter status", color = ArkInk, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Box {
+                    TextButton(onClick = { statusMenuExpanded = true }) { Text(statusFilter + " ▾", color = ArkGreen) }
+                    DropdownMenu(expanded = statusMenuExpanded, onDismissRequest = { statusMenuExpanded = false }) {
+                        (listOf("All", "Pending", "Confirmed", "Completed", "Cancelled")).forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { statusFilter = option; statusMenuExpanded = false })
+                        }
+                    }
+                }
+            }
+            if (visibleBookings.isEmpty()) Text("No appointments match this search or filter.", color = ArkMuted, fontSize = 11.sp)
+            visibleBookings.forEach { item ->
                 PremiumCard(Modifier.fillMaxWidth()) {
                     Text(item.optString("Customer"), color = ArkInk, fontWeight = FontWeight.Bold)
                     Text(item.optString("Phone") + " · " + item.optString("Service"), color = ArkMuted, fontSize = 11.sp)
