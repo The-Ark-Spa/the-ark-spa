@@ -360,7 +360,7 @@ private fun OverviewPage(back: () -> Unit) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = ArkGreen)
+                    Icon(Icons.Rounded.Info, null, tint = ArkGold)
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text("Connectivity & System Health", color = ArkInk, fontWeight = FontWeight.Bold)
@@ -378,8 +378,18 @@ private fun OverviewPage(back: () -> Unit) {
                         Text(system, color = ArkInk, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Text(status, color = if (system == "Owner Android App") ArkGreen else ArkMuted, fontSize = 10.sp)
                     }
+                    Text(
+                        when (system) {
+                            "Main Website" -> "Last checked: Not available · Remote monitoring is deferred."
+                            "Web Admin Panel" -> "Last successful sync: Never · No app connection is configured."
+                            "GitHub" -> "Last successful sync: Never · No token or repository connection is configured."
+                            else -> "Last checked: Local app process · No local error reported."
+                        },
+                        color = ArkMuted,
+                        fontSize = 9.sp
+                    )
                 }
-                Text("Remote checks and sync timestamps are unavailable in this local-only phase.", color = ArkMuted, fontSize = 9.sp)
+                Text("These are honest local connection states, not live remote health checks. No external connection is attempted.", color = ArkMuted, fontSize = 9.sp)
             }
             Text("MANAGEMENT SUMMARY", color = ArkDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
