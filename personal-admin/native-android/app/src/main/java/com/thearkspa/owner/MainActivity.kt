@@ -280,7 +280,7 @@ private fun AdminRouter(page: String, back: () -> Unit, open: (String) -> Unit) 
             val section = adminSections.firstOrNull { it.id == page.removePrefix("section:") }
             if (section != null) SectionPage(section, back, { open(it) })
         }
-        page.startsWith("form:") -> { val parts = page.split(":"); EditPage(parts.getOrElse(1) { "" }, parts.getOrNull(2)?.takeIf { it != "new" }, back) }
+        page.startsWith("form:") -> { val parts = page.split(":"); EditPage(parts.getOrElse(1) { "" }, parts.getOrNull(2)?.takeIf { it != "new" }, back, parts.getOrNull(3)) }
         else -> MainControlCenter(open)
     }
 }
@@ -402,24 +402,23 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Manage " + (choices.getOrNull(tab) ?: item.title), color = ArkInk, fontWeight = FontWeight.Bold)
                 Text(description(item.id), color = ArkMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                Text("${records.size} saved record(s) on this device", color = ArkGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                val visibleRecords = records.filter { obj ->
+                    val type = obj.optString("Type", obj.optString("Category"))
+                    item.id != "therapies" || (if (tab == 1) type.equals("Service", true) else !type.equals("Service", true))
+                }
+                Text("${visibleRecords.size} ${choices.getOrNull(tab)?.lowercase() ?: "saved"} record(s) on this device", color = ArkGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Button(onClick = { open("form:" + item.id + ":new") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
+            Button(onClick = { open("form:" + item.id + ":new" + if (item.id == "therapies") ":" + if (tab == 1) "Service" else "Therapy" else "") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("Add New")
             }
-            if (records.isEmpty()) {
+            if (visibleRecords.isEmpty()) {
                 PremiumCard(Modifier.fillMaxWidth()) {
                     Text("No records yet", color = ArkInk, fontWeight = FontWeight.Bold)
                     Text("Tap Add New to create the first entry. Saved entries remain available on this device.", color = ArkMuted, fontSize = 11.sp)
                 }
             }
-            records.filter { obj ->
-                val type = obj.optString("Type", obj.optString("Category"))
-                val matchesType = item.id != "therapies" ||
-                    (if (tab == 1) type.contains("service", true) else !type.contains("service", true))
-                matchesType && (search.isBlank() || obj.toString().contains(search, true))
-            }.forEach { record ->
-                val display = record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") && record.optString(it).isNotBlank() }
+            visibleRecords.filter { obj -> search.isBlank() || obj.toString().contains(search, true) }.forEach { record ->
+                val display = if (item.id == "therapies") "Name" else record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") && record.optString(it).isNotBlank() }
                 PremiumCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -436,13 +435,13 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
 }
 
 @Composable
-private fun EditPage(id: String, recordId: String?, back: () -> Unit) {
+private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialType: String? = null) {
     val context = LocalContext.current
     val repository = remember { LocalAdminRepository(context) }
     val section = adminSections.firstOrNull { it.id == id }
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
-        "therapies" -> listOf("Type (Therapy or Service)", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Display Order")
+        "therapies" -> listOf("Type", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Image URL", "Visible on Website", "Display Order")
         "rates" -> listOf("Item / Package Name", "Price (₹)", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
         "gallery" -> listOf("Image Title", "Description", "Category", "Display Order")
@@ -454,7 +453,10 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit) {
         else -> listOf("Footer Text", "Copyright Text", "Links", "Section Visibility", "Display Order")
     }
     val existing = remember(id, recordId) { recordId?.let { key -> repository.all(id).firstOrNull { it.optString("id") == key } } }
-    val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply { existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) } } }
+    val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply {
+        existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) }
+        if (id == "therapies" && existing == null) put("Type", initialType ?: "Therapy")
+    } }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader("Edit " + title, "Update information", back)
@@ -462,12 +464,19 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit) {
             fields.forEach { field ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(field, color = ArkInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = values[field] ?: "", onValueChange = { values[field] = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Enter " + field.lowercase()) }, minLines = if (field.contains("Description") || field.contains("Text") || field.contains("Message") || field.contains("Labels")) 2 else 1, shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(value = values[field] ?: "", onValueChange = { values[field] = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(if (id == "therapies" && field == "Type") "Therapy or Service" else "Enter " + field.lowercase()) }, minLines = if (field.contains("Description") || field.contains("Text") || field.contains("Message") || field.contains("Labels")) 2 else 1, shape = RoundedCornerShape(12.dp))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { message = "Preview will be available after live data integration." }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Visibility, null); Text("Preview") }
-                Button(onClick = { repository.save(id, recordId, values.toMap()); message = "Saved on this device. GitHub publishing is not connected yet." }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
+                Button(onClick = {
+                    if (id == "therapies" && values["Name"].isNullOrBlank()) message = "Please enter a name before saving."
+                    else {
+                        if (id == "therapies") values["Type"] = if (values["Type"].equals("Service", true)) "Service" else "Therapy"
+                        repository.save(id, recordId, values.toMap())
+                        message = "Saved on this device. GitHub publishing is not connected yet."
+                    }
+                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
             }
             if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
         }
