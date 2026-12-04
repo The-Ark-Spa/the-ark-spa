@@ -457,13 +457,12 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                         val permanent = record.optString("Permanent Default Rate (₹)")
                         val manual = record.optString("Manual Rate (₹)")
                         Text("Permanent default: " + permanent.ifBlank { "Not set" }, color = ArkMuted, fontSize = 11.sp)
-                        Text("Website rate: " + (if (isManual && manual.isNotBlank()) manual else permanent).ifBlank { "Not set" }, color = ArkGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Website rate: " + effectiveRate(permanent, manual, record.optString("Rate Mode", "Default")).ifBlank { "Not set" }, color = ArkGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (isManual) "Manual Rate" else "Default Rate", color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Switch(checked = isManual, onCheckedChange = { enabled ->
                                 val fields = record.keys().asSequence().filter { it !in listOf("id", "updatedAt") }.associateWith { record.optString(it) }.toMutableMap()
-                                fields["Rate Mode"] = if (enabled) "Manual" else "Default"
-                                if (!enabled) fields.remove("Manual Rate (₹)")
+                                updateRateMode(fields, enabled)
                                 repository.save("rates", record.optString("id"), fields)
                                 refresh++
                             })
