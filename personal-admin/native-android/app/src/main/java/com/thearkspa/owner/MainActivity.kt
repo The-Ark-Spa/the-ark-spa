@@ -778,11 +778,24 @@ private fun SettingsManager(context: Context, onLock: () -> Unit) {
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Device security", color = ArkInk, fontWeight = FontWeight.Bold)
                 Text("System biometric / device credential lock is enabled. App locks when moved to background. Screenshots are blocked.", color = ArkMuted, fontSize = 11.sp)
+                Text("Fingerprint or secure device PIN/pattern is verified by Android; this app does not store biometric data or your PIN.", color = ArkMuted, fontSize = 10.sp)
                 OutlinedButton(onClick = onLock, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Lock, null); Text("Lock Owner App Now") }
             }
             PremiumCard(Modifier.fillMaxWidth()) {
+                Text("Live Connection Monitor", color = ArkInk, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("GitHub", color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text("Not connected", color = ArkMuted, fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Website data", color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text("Not connected", color = ArkMuted, fontSize = 10.sp)
+                }
+                Text("Connection health: Warning · Last check: Not available · No remote check or sync is enabled in this local-only phase.", color = ArkMuted, fontSize = 10.sp)
+            }
+            PremiumCard(Modifier.fillMaxWidth()) {
                 Text("GitHub connection", color = ArkInk, fontWeight = FontWeight.Bold)
-                Text("Not connected. No GitHub token is stored. Repository publishing and website sync are not active.", color = ArkMuted, fontSize = 11.sp)
+                Text("Not connected. No API key or GitHub token is required or stored for the current local-only app. Repository publishing and website sync are deferred.", color = ArkMuted, fontSize = 11.sp)
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Backup & Restore", color = ArkInk, fontWeight = FontWeight.Bold)
