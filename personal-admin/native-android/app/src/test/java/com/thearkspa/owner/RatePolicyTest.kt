@@ -70,4 +70,31 @@ class RatePolicyTest {
         assertEquals(false, isValidBookingTime("25:90"))
     }
 
+    @Test
+    fun validatesPositiveAmounts() {
+        assertEquals(true, isPositiveAmount("1,200"))
+        assertEquals(false, isPositiveAmount("0"))
+        assertEquals(false, isPositiveAmount("-10"))
+    }
+
+    @Test
+    fun validatesPercentageDiscountRange() {
+        assertEquals(true, isValidDiscountValue("25", "Percentage"))
+        assertEquals(false, isValidDiscountValue("101", "Percentage"))
+        assertEquals(false, isValidDiscountValue("-5", "Fixed"))
+    }
+
+    @Test
+    fun validatesOfferDateRange() {
+        assertEquals(true, isValidOfferDateRange("2026-12-01", "2026-12-31"))
+        assertEquals(false, isValidOfferDateRange("2026-12-31", "2026-12-01"))
+        assertEquals(false, isValidOfferDateRange("01-12-2026", "31-12-2026"))
+    }
+
+    @Test
+    fun validatesBusinessHoursOrder() {
+        assertEquals(true, isValidTimeRange("09:00", "21:00"))
+        assertEquals(false, isValidTimeRange("21:00", "09:00"))
+    }
+
 }
