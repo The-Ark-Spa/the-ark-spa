@@ -162,7 +162,7 @@ private class LocalAdminRepository(context: Context) {
         prefs.edit().putString(section, array.toString()).apply()
     }
     fun exportAll(): String { val root = JSONObject(); prefs.all.forEach { (key, value) -> if (value is String) try { root.put(key, JSONArray(value)) } catch (_: Exception) { } }; return root.toString(2) }
-    fun importAll(raw: String) { val root = JSONObject(raw); val editor = prefs.edit(); root.keys().forEach { key -> root.optJSONArray(key)?.let { editor.putString(key, it.toString()) } }; editor.apply() }
+    fun importAll(raw: String) { val root = JSONObject(raw); val entries = mutableListOf<Pair<String, String>>(); val keys = root.keys(); while (keys.hasNext()) { val key = keys.next(); val array = root.optJSONArray(key) ?: throw IllegalArgumentException("Invalid backup section: $key"); entries.add(key to array.toString()) }; val editor = prefs.edit(); entries.forEach { (key, value) -> editor.putString(key, value) }; editor.apply() }
 }
 
 private data class AdminSection(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
@@ -481,6 +481,8 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
         if (id == "rates" && existing == null) put("Rate Mode", "Default")
     } }
     var message by remember { mutableStateOf("") }
+    var showPreview by remember { mutableStateOf(false) }
+    if (showPreview) AlertDialog(onDismissRequest = { showPreview = false }, title = { Text("Local Preview · " + title) }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { fields.forEach { field -> val value = values[field].orEmpty(); if (value.isNotBlank()) { Text(field, color = ArkMuted, fontSize = 10.sp); Text(value, color = ArkInk, fontSize = 13.sp) } } } }, confirmButton = { TextButton(onClick = { showPreview = false }) { Text("Close") } })
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader("Edit " + title, "Update information", back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -491,14 +493,15 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { message = "Preview will be available after live data integration." }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Visibility, null); Text("Preview") }
+                OutlinedButton(onClick = { showPreview = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Visibility, null); Text("Preview") }
                 Button(onClick = {
-                    if (id == "therapies" && values["Name"].isNullOrBlank()) message = "Please enter a name before saving."
+                    val requiredMissing = when (id) { "therapies" -> values["Name"].isNullOrBlank(); "rates" -> values["Item / Package Name"].isNullOrBlank() || values["Permanent Default Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null || (values["Rate Mode"].equals("Manual", true) && values["Manual Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null); "offers" -> values["Offer Title"].isNullOrBlank(); else -> false }
+                    if (requiredMissing) message = when (id) { "therapies" -> "Please enter a name before saving."; "rates" -> "Enter an item name and valid numeric default rate. Manual mode also needs a valid manual rate."; else -> "Please complete the required fields." }
                     else {
                         if (id == "therapies") values["Type"] = if (values["Type"].equals("Service", true)) "Service" else "Therapy"
                         if (id == "rates") values["Rate Mode"] = if (values["Rate Mode"].equals("Manual", true)) "Manual" else "Default"
                         repository.save(id, recordId, values.toMap())
-                        message = "Saved on this device. GitHub publishing is not connected yet."
+                        back()
                     }
                 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
             }
@@ -526,10 +529,11 @@ private fun BookingManager(context: Context) {
                 Text("Booking destinations", color = ArkInk, fontWeight = FontWeight.Bold)
                 Text("Local settings only. Live website and WhatsApp delivery are not connected.", color = ArkMuted, fontSize = 10.sp)
                 listOf("WhatsApp Booking", "Website Appointment", "App Booking").forEach { label ->
-                    var enabled by remember(label) { mutableStateOf(label == "WhatsApp Booking") }
+                    val saved = repo.all("booking_preferences").firstOrNull { it.optString("Destination") == label }
+                    var enabled by remember(label) { mutableStateOf(saved?.optString("Enabled")?.toBooleanStrictOrNull() ?: (label == "WhatsApp Booking")) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                        Switch(checked = enabled, onCheckedChange = { value -> enabled = value; repo.save("booking_preferences", saved?.optString("id"), mapOf("Destination" to label, "Enabled" to value.toString())) })
                     }
                 }
             }
