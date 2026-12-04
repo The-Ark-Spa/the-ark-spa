@@ -401,14 +401,14 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
             OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(13.dp))
             val visibleRecords = records.filter { obj ->
                 val type = obj.optString("Type", obj.optString("Category"))
-                item.id != "therapies" || (if (tab == 1) type.equals("Service", true) else !type.equals("Service", true))
+                when (item.id) { "therapies" -> if (tab == 1) type.equals("Service", true) else !type.equals("Service", true); "content" -> obj.optString("Page / Section").equals(choices.getOrNull(tab), true); "forms" -> obj.optString("Form Type").equals(choices.getOrNull(tab), true); else -> true }
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Manage " + (choices.getOrNull(tab) ?: item.title), color = ArkInk, fontWeight = FontWeight.Bold)
                 Text(description(item.id), color = ArkMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 Text("${visibleRecords.size} ${choices.getOrNull(tab)?.lowercase() ?: "saved"} record(s) on this device", color = ArkGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Button(onClick = { open("form:" + item.id + ":new" + if (item.id == "therapies") ":" + if (tab == 1) "Service" else "Therapy" else "") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
+            Button(onClick = { open("form:" + item.id + ":new" + if (item.id in listOf("therapies", "content", "forms")) ":" + when (item.id) { "therapies" -> if (tab == 1) "Service" else "Therapy"; "content" -> choices[tab]; else -> choices[tab] } else "") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("Add New")
             }
             if (visibleRecords.isEmpty()) {
@@ -467,8 +467,8 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
         "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Rate Mode", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
         "gallery" -> listOf("Image Title", "Description", "Category", "Image URL", "Display Order")
-        "content" -> listOf("Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
-        "forms" -> listOf("Form Title", "Field Labels", "Instructions", "Submit Button Text", "Success Message", "Error Message")
+        "content" -> listOf("Page / Section", "Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
+        "forms" -> listOf("Form Type", "Form Title", "Field Labels", "Instructions", "Submit Button Text", "Success Message", "Error Message")
         "hours" -> listOf("Day", "Opening Time", "Closing Time", "Special Hours")
         "contact" -> listOf("Phone", "WhatsApp", "Address", "Google Maps Link", "Email", "Social Links")
         "branding" -> listOf("Logo Image", "Buddha Hero Image", "Banner Image")
@@ -478,6 +478,8 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply {
         existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) }
         if (id == "therapies" && existing == null) put("Type", initialType ?: "Therapy")
+        if (id == "content" && existing == null) put("Page / Section", initialType ?: "Home")
+        if (id == "forms" && existing == null) put("Form Type", initialType ?: "Contact Form")
         if (id == "rates" && existing == null) put("Rate Mode", "Default")
     } }
     var message by remember { mutableStateOf("") }
