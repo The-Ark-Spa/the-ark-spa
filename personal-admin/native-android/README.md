@@ -5,7 +5,7 @@ This is an isolated native Android application for the single owner of The Ark S
 ## Isolation
 - All Android app code lives under `personal-admin/native-android/`.
 - Work is being developed on the dedicated pull-request branch; it does not deploy or modify the public website or existing Web Admin.
-- The app does not use Supabase, Cloudflare, a Worker, an external database, or a third-party application server.
+- The app has no remote backend or external database dependency.
 - Website publishing and app-to-website data synchronization are intentionally deferred.
 
 ## App
