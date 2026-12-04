@@ -665,6 +665,11 @@ private fun BookingManager(context: Context) {
                         Switch(checked = enabled, onCheckedChange = { value -> enabled = value; val current = repo.all("booking_preferences").firstOrNull { it.optString("Destination") == label }; repo.save("booking_preferences", current?.optString("id"), mapOf("Destination" to label, "Enabled" to value.toString())) })
                     }
                 }
+                val activeModes = listOf("WhatsApp Booking", "Website Appointment").filter { label ->
+                    val saved = repo.all("booking_preferences").firstOrNull { it.optString("Destination") == label }
+                    saved?.optString("Enabled")?.toBooleanStrictOrNull() ?: (label == "WhatsApp Booking")
+                }
+                Text("Active booking mode: " + if (activeModes.isEmpty()) "Disabled" else activeModes.joinToString(" + "), color = ArkGreen, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text(if (editingId == null) "Add appointment" else "Edit appointment", color = ArkInk, fontWeight = FontWeight.Bold)
