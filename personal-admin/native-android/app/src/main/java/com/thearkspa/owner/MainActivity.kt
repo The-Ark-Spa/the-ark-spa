@@ -421,7 +421,9 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
             }
             visibleRecords.filter { obj -> search.isBlank() || obj.toString().contains(search, true) }.forEach { record ->
                 val display = if (item.id == "therapies") "Name" else record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") && record.optString(it).isNotBlank() }
+                val imageValue = record.keys().asSequence().firstOrNull { it.contains("image", true) || it.contains("url", true) }?.let { record.optString(it) }
                 PremiumCard(Modifier.fillMaxWidth()) {
+                    if (!imageValue.isNullOrBlank()) AsyncImage(model = imageValue, contentDescription = "Record image", modifier = Modifier.fillMaxWidth().height(112.dp), contentScale = ContentScale.Crop)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(display?.let { record.optString(it) } ?: "Untitled record", color = ArkInk, fontWeight = FontWeight.Bold)
@@ -467,7 +469,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     val fields = when (id) {
         "therapies" -> listOf("Type", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Image URL", "Visible on Website", "Display Order")
         "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Rate Mode", "Duration", "Description")
-        "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
+        "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until", "Image URL")
         "gallery" -> listOf("Image Title", "Description", "Category", "Image URL", "Display Order")
         "content" -> listOf("Page / Section", "Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
         "forms" -> listOf("Form Type", "Form Title", "Field Labels", "Instructions", "Submit Button Text", "Success Message", "Error Message")
