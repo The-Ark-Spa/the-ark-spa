@@ -519,7 +519,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
         "therapies" -> listOf("Type", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Image URL", "Visible on Website", "Display Order")
-        "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Rate Mode", "Duration", "Description")
+        "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until", "Image URL")
         "gallery" -> listOf("Image Title", "Description", "Category", "Image URL", "Display Order")
         "content" -> listOf("Page / Section", "Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
