@@ -19,12 +19,12 @@ This is an isolated native Android application for the single owner of The Ark S
 - Manage contains Overview and ten management sections: Therapies & Services, Rates & Pricing, Offers & Discounts, Gallery & Media, Website Content, Forms Management, Business Hours, Contact & Social, Branding & Images, and Footer & Sections.
 - Manage records support on-device Add/Edit/Delete, search, section filters, field validation and local previews.
 - Rates & Pricing is the only section with Default/Manual rate mode. The permanent default rate is stored separately from the temporary manual override; restoring Default removes the manual override.
-- Bookings contains a local appointment register with Add/Edit/Delete and status changes, plus local booking-destination preferences.
-- Settings contains owner-device locking and local JSON backup export/restore.
+- Bookings contains a local appointment register with Add/Edit/Delete, status changes, customer search, status filtering, and mobile/date/time validation. WhatsApp and Website Appointment destination switches are local preferences only.
+- Settings contains owner-device locking, an honest four-system local health summary, and JSON backup file export/import with validation and confirmation.
 
 ## Data and integration boundary
 - Management records and appointments are stored locally on this Android installation using app-private SharedPreferences.
-- Backup/Restore covers those local app records only.
+- Backup/Restore covers those local app records and booking preferences only.
 - Changes made in the app do not currently update the public website or Web Admin. Booking destination toggles are also local preferences and do not alter live booking behavior.
 - GitHub is not connected from inside the app; no access token is stored.
 - No permanent website defaults, remote storage, server sync, or publishing flow is implemented in this phase.
