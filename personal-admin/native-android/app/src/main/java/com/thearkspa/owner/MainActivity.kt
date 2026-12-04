@@ -598,8 +598,16 @@ private fun BookingManager(context: Context) {
     var time by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
     val records = remember(refresh) { repo.all("appointments") }
+    if (pendingDeleteId != null) AlertDialog(
+        onDismissRequest = { pendingDeleteId = null },
+        title = { Text("Delete appointment?") },
+        text = { Text("This appointment will be removed from this device.") },
+        confirmButton = { TextButton(onClick = { pendingDeleteId?.let { repo.delete("appointments", it) }; pendingDeleteId = null; refresh++ }) { Text("Delete", color = Color(0xFF9B3E32)) } },
+        dismissButton = { TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") } }
+    )
     Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
         BrandHeader("Bookings & Appointments", "Owner appointment register")
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -654,7 +662,7 @@ private fun BookingManager(context: Context) {
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { editingId = item.optString("id"); name = item.optString("Customer"); phone = item.optString("Phone"); service = item.optString("Service"); date = item.optString("Date"); time = item.optString("Time"); note = item.optString("Notes"); message = "Editing selected appointment." }) { Icon(Icons.Rounded.Edit, "Edit appointment", tint = ArkGreen) }
-                        IconButton(onClick = { repo.delete("appointments", item.optString("id")); if (editingId == item.optString("id")) editingId = null; refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
+                        IconButton(onClick = { pendingDeleteId = item.optString("id") }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
                     }
                 }
             }
@@ -667,6 +675,20 @@ private fun SettingsManager(context: Context, onLock: () -> Unit) {
     val repo = remember { LocalAdminRepository(context) }
     var message by remember { mutableStateOf("") }
     var restoreText by remember { mutableStateOf("") }
+    var confirmRestore by remember { mutableStateOf(false) }
+    if (confirmRestore) AlertDialog(
+        onDismissRequest = { confirmRestore = false },
+        title = { Text("Replace local app data?") },
+        text = { Text("Restoring this backup replaces the current local records on this device. Export a backup first if you may need the existing data.") },
+        confirmButton = {
+            TextButton(onClick = {
+                try { repo.importAll(restoreText); message = "Backup restored on this device."; restoreText = "" }
+                catch (_: Exception) { message = "Invalid backup JSON. No data was changed." }
+                confirmRestore = false
+            }) { Text("Restore") }
+        },
+        dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } }
+    )
     Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
         BrandHeader("Owner Settings", "Security, backup and recovery")
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -687,10 +709,7 @@ private fun SettingsManager(context: Context, onLock: () -> Unit) {
                     context.startActivity(Intent.createChooser(send, "Save or share backup")); message = "Backup export opened."
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Backup, null); Text("Export Backup") }
                 OutlinedTextField(restoreText, { restoreText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Paste backup JSON to restore") }, minLines = 3)
-                OutlinedButton(onClick = {
-                    try { repo.importAll(restoreText); message = "Backup restored on this device."; restoreText = "" }
-                    catch (_: Exception) { message = "Invalid backup JSON. No data was changed." }
-                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Restore, null); Text("Restore Backup") }
+                OutlinedButton(onClick = { confirmRestore = true }, modifier = Modifier.fillMaxWidth(), enabled = restoreText.isNotBlank()) { Icon(Icons.Rounded.Restore, null); Text("Restore Backup") }
                 if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
             }
         }
