@@ -240,7 +240,8 @@ private fun ArkOwnerApp(onLock: () -> Unit) {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
-                    if (scheme == "http" || scheme == "https") return false
+                    val host = request.url.host?.lowercase()
+                    if ((scheme == "http" || scheme == "https") && host == "the-ark-spa.github.io") return false
                     try { context.startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) { }
                     return true
                 }
