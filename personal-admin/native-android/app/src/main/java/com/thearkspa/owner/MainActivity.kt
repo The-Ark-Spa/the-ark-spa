@@ -405,6 +405,7 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
     val context = LocalContext.current
     val repository = remember { LocalAdminRepository(context) }
     var refresh by remember { mutableIntStateOf(0) }
+    var pendingDelete by remember { mutableStateOf<JSONObject?>(null) }
     val records = remember(item.id, refresh, dataRevision) { repository.all(item.id) }
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
@@ -413,6 +414,21 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
         "content" -> listOf("Home", "About Us", "Therapies", "Services", "Offers", "Contact")
         "forms" -> listOf("Contact Form", "Booking Form")
         else -> emptyList()
+    }
+    if (pendingDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete this record?") },
+            text = { Text("This removes the saved record from this device. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete?.let { repository.delete(item.id, it.optString("id")) }
+                    pendingDelete = null
+                    refresh++
+                }) { Text("Delete", color = Color(0xFF9B3E32)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
     }
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader(item.title, item.subtitle, back)
@@ -450,7 +466,7 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                             Text("Updated locally · " + record.optString("updatedAt"), color = ArkMuted, fontSize = 9.sp)
                         }
                         IconButton(onClick = { open("form:" + item.id + ":" + record.optString("id")) }) { Icon(Icons.Rounded.Edit, "Edit", tint = ArkGreen) }
-                        IconButton(onClick = { repository.delete(item.id, record.optString("id")); refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
+                        IconButton(onClick = { pendingDelete = record }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
                     }
                     if (item.id == "rates") {
                         val isManual = record.optString("Rate Mode", "Default").equals("Manual", true)
