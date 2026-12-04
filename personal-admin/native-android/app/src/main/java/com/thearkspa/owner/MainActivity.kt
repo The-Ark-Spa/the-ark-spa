@@ -80,7 +80,8 @@ private val ArkLightGold = Color(0xFFE7C66B)
 private val ArkCream = Color(0xFFFBF6E9)
 private val ArkMuted = Color(0xFFB8C9BE)
 
-private const val ArkWebsiteUrl = "https://the-ark-spa.github.io/the-ark-spa/index.html"\nprivate const val ArkLogoUrl =
+private const val ArkWebsiteUrl = "https://the-ark-spa.github.io/the-ark-spa/index.html"
+private const val ArkLogoUrl =
     "https://raw.githubusercontent.com/The-Ark-Spa/the-ark-spa/main/assets/ark-logo-reference.png"
 private const val ArkBuddhaHeroUrl =
     "https://raw.githubusercontent.com/The-Ark-Spa/the-ark-spa/main/assets/ark-buddha-hero-wide.jpg"
