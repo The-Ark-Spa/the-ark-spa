@@ -36,6 +36,10 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import java.util.concurrent.Executor
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
 
 private val ArkDeep = Color(0xFF073F2D)
 private val ArkGreen = Color(0xFF0D5A41)
@@ -133,6 +137,29 @@ class MainActivity : FragmentActivity() {
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> securityMessage = "Device authentication is temporarily unavailable. Try again shortly."
             else -> securityMessage = "A secure device credential is required before this app can be opened."
         }
+    }
+}
+
+private class LocalAdminRepository(context: Context) {
+    private val prefs = context.getSharedPreferences("ark_admin_records_v1", Context.MODE_PRIVATE)
+    fun all(section: String): List<JSONObject> {
+        val raw = prefs.getString(section, "[]") ?: "[]"
+        return try { val a = JSONArray(raw); (0 until a.length()).mapNotNull { a.optJSONObject(it) } } catch (_: Exception) { emptyList() }
+    }
+    fun save(section: String, id: String?, values: Map<String, String>): String {
+        val records = all(section).toMutableList()
+        val key = id ?: UUID.randomUUID().toString()
+        val obj = JSONObject().put("id", key).put("updatedAt", System.currentTimeMillis())
+        values.forEach { (k, v) -> obj.put(k, v) }
+        val index = records.indexOfFirst { it.optString("id") == key }
+        if (index >= 0) records[index] = obj else records.add(0, obj)
+        val array = JSONArray(); records.forEach { array.put(it) }
+        prefs.edit().putString(section, array.toString()).apply()
+        return key
+    }
+    fun delete(section: String, id: String) {
+        val array = JSONArray(); all(section).filterNot { it.optString("id") == id }.forEach { array.put(it) }
+        prefs.edit().putString(section, array.toString()).apply()
     }
 }
 
@@ -249,9 +276,9 @@ private fun AdminRouter(page: String, back: () -> Unit, open: (String) -> Unit) 
         page == "overview" -> OverviewPage(back)
         page.startsWith("section:") -> {
             val section = adminSections.firstOrNull { it.id == page.removePrefix("section:") }
-            if (section != null) SectionPage(section, back) { open(it) }
+            if (section != null) SectionPage(section, back, { open(it) })
         }
-        page.startsWith("form:") -> EditPage(page.removePrefix("form:"), back)
+        page.startsWith("form:") -> { val parts = page.split(":"); EditPage(parts.getOrElse(1) { "" }, parts.getOrNull(2)?.takeIf { it != "new" }, back) }
         else -> MainControlCenter(open)
     }
 }
@@ -335,7 +362,7 @@ private fun OverviewPage(back: () -> Unit) {
 }
 
 @Composable
-private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit) {
+private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit) {\n    val context = LocalContext.current\n    val repository = remember { LocalAdminRepository(context) }\n    var refresh by remember { mutableIntStateOf(0) }\n    val records = remember(item.id, refresh) { repository.all(item.id) }
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
     val choices = when (item.id) {
@@ -354,20 +381,27 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Manage " + (choices.getOrNull(tab) ?: item.title), color = ArkInk, fontWeight = FontWeight.Bold)
                 Text(description(item.id), color = ArkMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                Text("Records will appear after the GitHub data connection is completed.", color = ArkMuted, fontSize = 10.sp)
+                Text("${records.size} saved record(s) on this device", color = ArkGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Button(onClick = { open("form:" + item.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
-                Icon(Icons.Rounded.Add, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Add New")
+            Button(onClick = { open("form:" + item.id + ":new") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen), shape = RoundedCornerShape(13.dp)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("Add New")
             }
-            listOf("View All Records", "Edit Details", "Preview", "Save Changes").forEachIndexed { i, label ->
-                PremiumCard(Modifier.fillMaxWidth(), { open("form:" + item.id) }) {
+            if (records.isEmpty()) {
+                PremiumCard(Modifier.fillMaxWidth()) {
+                    Text("No records yet", color = ArkInk, fontWeight = FontWeight.Bold)
+                    Text("Tap Add New to create the first entry. Saved entries remain available on this device.", color = ArkMuted, fontSize = 11.sp)
+                }
+            }
+            records.filter { obj -> search.isBlank() || obj.toString().contains(search, true) }.forEach { record ->
+                val display = record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") && record.optString(it).isNotBlank() }
+                PremiumCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(listOf(Icons.Rounded.List, Icons.Rounded.Edit, Icons.Rounded.Visibility, Icons.Rounded.Save)[i], null, tint = ArkGold)
-                        Spacer(Modifier.width(10.dp))
-                        Text(label, color = ArkInk, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Icon(Icons.Rounded.ChevronRight, null, tint = ArkMuted)
+                        Column(Modifier.weight(1f)) {
+                            Text(display?.let { record.optString(it) } ?: "Untitled record", color = ArkInk, fontWeight = FontWeight.Bold)
+                            Text("Updated locally · " + record.optString("updatedAt"), color = ArkMuted, fontSize = 9.sp)
+                        }
+                        IconButton(onClick = { open("form:" + item.id + ":" + record.optString("id")) }) { Icon(Icons.Rounded.Edit, "Edit", tint = ArkGreen) }
+                        IconButton(onClick = { repository.delete(item.id, record.optString("id")); refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
                     }
                 }
             }
@@ -376,7 +410,7 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
 }
 
 @Composable
-private fun EditPage(id: String, back: () -> Unit) {
+private fun EditPage(id: String, recordId: String?, back: () -> Unit) {\n    val context = LocalContext.current\n    val repository = remember { LocalAdminRepository(context) }
     val section = adminSections.firstOrNull { it.id == id }
     val title = section?.title ?: "Edit Details"
     val fields = when (id) {
@@ -391,7 +425,7 @@ private fun EditPage(id: String, back: () -> Unit) {
         "branding" -> listOf("Logo Image", "Buddha Hero Image", "Banner Image")
         else -> listOf("Footer Text", "Copyright Text", "Links", "Section Visibility", "Display Order")
     }
-    val values = remember(id) { mutableStateMapOf<String, String>() }
+    val existing = remember(id, recordId) { recordId?.let { key -> repository.all(id).firstOrNull { it.optString("id") == key } } }\n    val values = remember(id, recordId) { mutableStateMapOf<String, String>().apply { existing?.keys()?.forEach { key -> if (key !in listOf("id", "updatedAt")) put(key, existing.optString(key)) } } }
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(ArkCream)) {
         BrandHeader("Edit " + title, "Update information", back)
@@ -404,7 +438,7 @@ private fun EditPage(id: String, back: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { message = "Preview will be available after live data integration." }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Visibility, null); Text("Preview") }
-                Button(onClick = { message = "Draft saved on this device. GitHub sync is not connected yet." }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
+                Button(onClick = { repository.save(id, recordId, values.toMap()); message = "Saved on this device. GitHub publishing is not connected yet." }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
             }
             if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
         }
