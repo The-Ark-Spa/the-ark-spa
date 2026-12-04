@@ -455,7 +455,6 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
             }
         }
     }
-}
 
 @Composable
 private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialType: String? = null) {
