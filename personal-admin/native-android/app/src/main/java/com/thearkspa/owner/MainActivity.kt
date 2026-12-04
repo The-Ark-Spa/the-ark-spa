@@ -367,14 +367,19 @@ private fun OverviewPage(back: () -> Unit) {
                         Text("Live checks activate with GitHub integration", color = ArkMuted, fontSize = 10.sp)
                     }
                 }
-                listOf("Main Website", "Web Admin Panel", "GitHub", "Owner Android App").forEach {
+                listOf(
+                    "Main Website" to "Not verified from app",
+                    "Web Admin Panel" to "Not connected",
+                    "GitHub" to "Not connected",
+                    "Owner Android App" to "Running locally"
+                ).forEach { (system, status) ->
                     Divider(color = Color(0xFFEDE2D1))
                     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-                        Text(it, color = ArkInk, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text("Not checked", color = ArkMuted, fontSize = 10.sp)
+                        Text(system, color = ArkInk, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(status, color = if (system == "Owner Android App") ArkGreen else ArkMuted, fontSize = 10.sp)
                     }
                 }
-                Text("Last checked: —", color = ArkMuted, fontSize = 9.sp)
+                Text("Remote checks and sync timestamps are unavailable in this local-only phase.", color = ArkMuted, fontSize = 9.sp)
             }
             Text("MANAGEMENT SUMMARY", color = ArkDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
