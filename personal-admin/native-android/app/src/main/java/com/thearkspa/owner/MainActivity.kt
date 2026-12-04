@@ -647,10 +647,9 @@ private fun BookingManager(context: Context) {
                 OutlinedTextField(time, { time = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Time") }, singleLine = true)
                 OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes") })
                 Button(onClick = {
-                    val phoneDigits = phone.filter { it.isDigit() }
-                    val validPhone = phoneDigits.length == 10 || (phoneDigits.length == 12 && phoneDigits.startsWith("91"))
-                    val validDate = try { LocalDate.parse(date); true } catch (_: Exception) { false }
-                    val validTime = try { LocalTime.parse(time); true } catch (_: Exception) { false }
+                    val validPhone = isValidIndianMobile(phone)
+                    val validDate = isValidBookingDate(date)
+                    val validTime = isValidBookingTime(time)
                     if (name.isBlank() || phone.isBlank() || date.isBlank() || time.isBlank()) message = "Name, phone, date and time are required."
                     else if (!validPhone) message = "Enter a valid 10-digit mobile number (or 91 + 10 digits)."
                     else if (!validDate) message = "Enter the date in YYYY-MM-DD format."
