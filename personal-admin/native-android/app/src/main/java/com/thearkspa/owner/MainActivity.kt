@@ -362,7 +362,13 @@ private fun ArkOwnerApp() {
                     request: WebResourceRequest
                 ): Boolean {
                     val scheme = request.url.scheme?.lowercase()
-                    return scheme != "http" && scheme != "https"
+                    if (scheme == "http" || scheme == "https") return false
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (_: Exception) {
+                        // Ignore links that this device cannot open.
+                    }
+                    return true
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
