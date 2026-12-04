@@ -321,6 +321,18 @@ private fun MainControlCenter(open: (String) -> Unit) {
 
 @Composable
 private fun OverviewPage(back: () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember { LocalAdminRepository(context) }
+    val therapies = remember { repository.all("therapies") }
+    val services = therapies.count { it.optString("Type", it.optString("Category")).contains("service", true) }
+    val offers = remember { repository.all("offers") }
+    val gallery = remember { repository.all("gallery") }
+    val recent = remember {
+        (adminSections.flatMap { section -> repository.all(section.id).map { section.title to it } })
+            .sortedByDescending { it.second.optLong("updatedAt") }
+            .take(3)
+    }
+    val pendingCount = remember { adminSections.sumOf { repository.all(it.id).size } }
     Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
         BrandHeader("Overview", "Business status at a glance", back)
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -344,20 +356,23 @@ private fun OverviewPage(back: () -> Unit) {
             }
             Text("MANAGEMENT SUMMARY", color = ArkDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryTile("Therapies", Icons.Rounded.Spa, Modifier.weight(1f))
-                SummaryTile("Services", Icons.Rounded.Handshake, Modifier.weight(1f))
+                SummaryTile("Therapies", therapies.size - services, Icons.Rounded.Spa, Modifier.weight(1f))
+                SummaryTile("Services", services, Icons.Rounded.Handshake, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryTile("Offers", Icons.Rounded.LocalOffer, Modifier.weight(1f))
-                SummaryTile("Gallery", Icons.Rounded.PhotoLibrary, Modifier.weight(1f))
+                SummaryTile("Offers", offers.size, Icons.Rounded.LocalOffer, Modifier.weight(1f))
+                SummaryTile("Gallery", gallery.size, Icons.Rounded.PhotoLibrary, Modifier.weight(1f))
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Recent Changes", color = ArkInk, fontWeight = FontWeight.Bold)
-                Text("No synced activity available yet.", color = ArkMuted, fontSize = 11.sp)
+                if (recent.isEmpty()) Text("No local changes recorded yet.", color = ArkMuted, fontSize = 11.sp)
+                recent.forEach { (section, record) ->
+                    Text("• $section — " + record.keys().asSequence().firstOrNull { it !in listOf("id", "updatedAt") }?.let { record.optString(it) }.orEmpty(), color = ArkMuted, fontSize = 10.sp)
+                }
             }
             PremiumCard(Modifier.fillMaxWidth()) {
                 Text("Pending Changes", color = ArkInk, fontWeight = FontWeight.Bold)
-                Text("No local changes are waiting to publish.", color = ArkMuted, fontSize = 11.sp)
+                Text("$pendingCount local record(s) are stored on this device and are not yet published to GitHub.", color = ArkMuted, fontSize = 11.sp)
             }
         }
     }
@@ -573,11 +588,11 @@ private fun UtilityPage(title: String, description: String) {
 }
 
 @Composable
-private fun SummaryTile(title: String, icon: ImageVector, modifier: Modifier = Modifier) {
+private fun SummaryTile(title: String, count: Int, icon: ImageVector, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, color = Color(0xFFFFF0D9), shape = RoundedCornerShape(15.dp), shadowElevation = 2.dp) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = ArkGold, modifier = Modifier.size(23.dp))
-            Text("—", color = ArkInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(count.toString(), color = ArkInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(title, color = ArkMuted, fontSize = 10.sp)
         }
     }
