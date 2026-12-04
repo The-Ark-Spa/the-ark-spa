@@ -466,7 +466,7 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
         "therapies" -> listOf("Type", "Name", "Description", "Benefits", "Duration", "Price (₹)", "Image URL", "Visible on Website", "Display Order")
         "rates" -> listOf("Item / Package Name", "Permanent Default Rate (₹)", "Manual Rate (₹)", "Rate Mode", "Duration", "Description")
         "offers" -> listOf("Offer Title", "Description", "Discount Type", "Discount Value", "Valid From", "Valid Until")
-        "gallery" -> listOf("Image Title", "Description", "Category", "Display Order")
+        "gallery" -> listOf("Image Title", "Description", "Category", "Image URL", "Display Order")
         "content" -> listOf("Section Heading", "Subheading", "Main Text", "Button Text", "Button Link")
         "forms" -> listOf("Form Title", "Field Labels", "Instructions", "Submit Button Text", "Success Message", "Error Message")
         "hours" -> listOf("Day", "Opening Time", "Closing Time", "Special Hours")
@@ -520,6 +520,7 @@ private fun BookingManager(context: Context) {
     var date by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
     val records = remember(refresh) { repo.all("appointments") }
     Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
@@ -538,7 +539,7 @@ private fun BookingManager(context: Context) {
                 }
             }
             PremiumCard(Modifier.fillMaxWidth()) {
-                Text("Add appointment", color = ArkInk, fontWeight = FontWeight.Bold)
+                Text(if (editingId == null) "Add appointment" else "Edit appointment", color = ArkInk, fontWeight = FontWeight.Bold)
                 OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
                 OutlinedTextField(phone, { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
                 OutlinedTextField(service, { service = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Therapy / Service") }, singleLine = true)
@@ -548,10 +549,11 @@ private fun BookingManager(context: Context) {
                 Button(onClick = {
                     if (name.isBlank() || phone.isBlank() || date.isBlank() || time.isBlank()) message = "Name, phone, date and time are required."
                     else {
-                        repo.save("appointments", null, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to "Pending"))
-                        name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; message = "Appointment saved on this device."; refresh++
+                        repo.save("appointments", editingId, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to (editingId?.let { key -> records.firstOrNull { it.optString("id") == key }?.optString("Status") } ?: "Pending"))
+                        name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; editingId = null; message = "Appointment saved on this device."; refresh++
                     }
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Text("Save Appointment") }
+                if (editingId != null) TextButton(onClick = { name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; editingId = null }) { Text("Cancel edit", color = ArkMuted) }
                 if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
             }
             Text("Appointment Register (" + records.size + ")", color = ArkDeep, fontWeight = FontWeight.Bold)
@@ -574,7 +576,8 @@ private fun BookingManager(context: Context) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { repo.delete("appointments", item.optString("id")); refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
+                        IconButton(onClick = { editingId = item.optString("id"); name = item.optString("Customer"); phone = item.optString("Phone"); service = item.optString("Service"); date = item.optString("Date"); time = item.optString("Time"); note = item.optString("Notes"); message = "Editing selected appointment." }) { Icon(Icons.Rounded.Edit, "Edit appointment", tint = ArkGreen) }
+                        IconButton(onClick = { repo.delete("appointments", item.optString("id")); if (editingId == item.optString("id")) editingId = null; refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
                     }
                 }
             }
