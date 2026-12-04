@@ -463,6 +463,7 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
                             Switch(checked = isManual, onCheckedChange = { enabled ->
                                 val fields = record.keys().asSequence().filter { it !in listOf("id", "updatedAt") }.associateWith { record.optString(it) }.toMutableMap()
                                 fields["Rate Mode"] = if (enabled) "Manual" else "Default"
+                                if (!enabled) fields.remove("Manual Rate (₹)")
                                 repository.save("rates", record.optString("id"), fields)
                                 refresh++
                             })
