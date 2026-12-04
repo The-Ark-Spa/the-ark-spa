@@ -576,6 +576,18 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
                         "branding" -> values.values.none { it.isNotBlank() }
                         else -> false
                     }
+                    val invalidValues = when (id) {
+                        "therapies" -> !isValidOptionalPositiveAmount(values["Price (₹)"].orEmpty())
+                        "rates" -> !isPositiveAmount(values["Permanent Default Rate (₹)"].orEmpty()) ||
+                            (values["Rate Mode"].equals("Manual", true) && !isPositiveAmount(values["Manual Rate (₹)"].orEmpty()))
+                        "offers" -> !isValidDiscountValue(values["Discount Value"].orEmpty(), values["Discount Type"].orEmpty()) ||
+                            !isValidOfferDateRange(values["Valid From"].orEmpty(), values["Valid Until"].orEmpty())
+                        "hours" -> values["Special Hours"].isNullOrBlank() &&
+                            !isValidTimeRange(values["Opening Time"].orEmpty(), values["Closing Time"].orEmpty())
+                        "contact" -> (!values["Phone"].isNullOrBlank() && !isValidIndianMobile(values["Phone"].orEmpty())) ||
+                            (!values["WhatsApp"].isNullOrBlank() && !isValidIndianMobile(values["WhatsApp"].orEmpty()))
+                        else -> false
+                    }
                     if (requiredMissing) message = when (id) {
                         "therapies" -> "Please enter a therapy or service name."
                         "rates" -> "Enter an item name and valid numeric default rate. Manual mode also needs a valid manual rate."
@@ -587,6 +599,14 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
                         "contact" -> "Enter at least a phone number or WhatsApp number."
                         "branding" -> "Choose at least one branding image."
                         else -> "Please complete the required fields."
+                    }
+                    else if (invalidValues) message = when (id) {
+                        "therapies" -> "Price must be a positive number when provided."
+                        "rates" -> "Default and Manual rates must be positive numbers."
+                        "offers" -> "Enter a valid discount (percentage cannot exceed 100) and valid YYYY-MM-DD dates."
+                        "hours" -> "Enter valid opening and closing times; closing must be later than opening."
+                        "contact" -> "Enter a valid 10-digit mobile number (or 91 + 10 digits)."
+                        else -> "Please correct the entered values."
                     }
                     else {
                         if (id == "therapies") values["Type"] = if (values["Type"].equals("Service", true)) "Service" else "Therapy"
