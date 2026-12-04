@@ -161,6 +161,8 @@ private class LocalAdminRepository(context: Context) {
         val array = JSONArray(); all(section).filterNot { it.optString("id") == id }.forEach { array.put(it) }
         prefs.edit().putString(section, array.toString()).apply()
     }
+    fun exportAll(): String { val root = JSONObject(); prefs.all.forEach { (key, value) -> if (value is String) try { root.put(key, JSONArray(value)) } catch (_: Exception) { } }; return root.toString(2) }
+    fun importAll(raw: String) { val root = JSONObject(raw); val editor = prefs.edit(); root.keys().forEach { key -> root.optJSONArray(key)?.let { editor.putString(key, it.toString()) } }; editor.apply() }
 }
 
 private data class AdminSection(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
@@ -243,8 +245,8 @@ private fun ArkOwnerApp() {
             when (tab) {
                 0 -> AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = { if (it.url == null) it.loadUrl(ArkWebsiteUrl) })
                 1 -> AdminRouter(page, ::back) { stack.add(it) }
-                2 -> UtilityPage("Bookings", "Booking modes, appointments, customer details and appointment actions will be managed here.")
-                else -> UtilityPage("Owner Settings", "Device security, GitHub connection, data sync, backup and restore.")
+                2 -> BookingManager(context)
+                else -> SettingsManager(context)
             }
         }
     }
@@ -441,6 +443,111 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit) {\n    val
                 Button(onClick = { repository.save(id, recordId, values.toMap()); message = "Saved on this device. GitHub publishing is not connected yet." }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
             }
             if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun BookingManager(context: Context) {
+    val repo = remember { LocalAdminRepository(context) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var service by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    val records = remember(refresh) { repo.all("appointments") }
+    Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
+        BrandHeader("Bookings & Appointments", "Owner appointment register")
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Text("Booking destinations", color = ArkInk, fontWeight = FontWeight.Bold)
+                Text("Local settings only. Live website and WhatsApp delivery are not connected.", color = ArkMuted, fontSize = 10.sp)
+                listOf("WhatsApp Booking", "Website Appointment", "App Booking").forEach { label ->
+                    var enabled by remember(label) { mutableStateOf(label == "WhatsApp Booking") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    }
+                }
+            }
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Text("Add appointment", color = ArkInk, fontWeight = FontWeight.Bold)
+                OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Customer name") }, singleLine = true)
+                OutlinedTextField(phone, { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Mobile number") }, singleLine = true)
+                OutlinedTextField(service, { service = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Therapy / Service") }, singleLine = true)
+                OutlinedTextField(date, { date = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
+                OutlinedTextField(time, { time = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Time") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes") })
+                Button(onClick = {
+                    if (name.isBlank() || phone.isBlank() || date.isBlank() || time.isBlank()) message = "Name, phone, date and time are required."
+                    else {
+                        repo.save("appointments", null, mapOf("Customer" to name, "Phone" to phone, "Service" to service, "Date" to date, "Time" to time, "Notes" to note, "Status" to "Pending"))
+                        name = ""; phone = ""; service = ""; date = ""; time = ""; note = ""; message = "Appointment saved on this device."; refresh++
+                    }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Text("Save Appointment") }
+                if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
+            }
+            Text("Appointment Register (" + records.size + ")", color = ArkDeep, fontWeight = FontWeight.Bold)
+            records.forEach { item ->
+                PremiumCard(Modifier.fillMaxWidth()) {
+                    Text(item.optString("Customer"), color = ArkInk, fontWeight = FontWeight.Bold)
+                    Text(item.optString("Phone") + " · " + item.optString("Service"), color = ArkMuted, fontSize = 11.sp)
+                    Text(item.optString("Date") + " at " + item.optString("Time"), color = ArkMuted, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        var expanded by remember(item.optString("id")) { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { expanded = true }) { Text("Status: " + item.optString("Status", "Pending")) }
+                            DropdownMenu(expanded, { expanded = false }) {
+                                listOf("Pending", "Confirmed", "Completed", "Cancelled").forEach { status ->
+                                    DropdownMenuItem(text = { Text(status) }, onClick = {
+                                        val fields = item.keys().asSequence().filter { it != "id" && it != "updatedAt" && it != "Status" }.associateWith { item.optString(it) } + ("Status" to status)
+                                        repo.save("appointments", item.optString("id"), fields); refresh++; expanded = false
+                                    })
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { repo.delete("appointments", item.optString("id")); refresh++ }) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFF9B3E32)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsManager(context: Context) {
+    val repo = remember { LocalAdminRepository(context) }
+    var message by remember { mutableStateOf("") }
+    var restoreText by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(ArkCream).verticalScroll(rememberScrollState())) {
+        BrandHeader("Owner Settings", "Security, backup and recovery")
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Text("Device security", color = ArkInk, fontWeight = FontWeight.Bold)
+                Text("System biometric / device credential lock is enabled. App locks when moved to background. Screenshots are blocked.", color = ArkMuted, fontSize = 11.sp)
+            }
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Text("GitHub connection", color = ArkInk, fontWeight = FontWeight.Bold)
+                Text("Not connected. No GitHub token is stored. Repository publishing and website sync are not active.", color = ArkMuted, fontSize = 11.sp)
+            }
+            PremiumCard(Modifier.fillMaxWidth()) {
+                Text("Backup & Restore", color = ArkInk, fontWeight = FontWeight.Bold)
+                Text("This backup contains app-local records only, not website data.", color = ArkMuted, fontSize = 10.sp)
+                Button(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "The Ark Spa Owner App Backup"); putExtra(Intent.EXTRA_TEXT, repo.exportAll()) }
+                    context.startActivity(Intent.createChooser(send, "Save or share backup")); message = "Backup export opened."
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Backup, null); Text("Export Backup") }
+                OutlinedTextField(restoreText, { restoreText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Paste backup JSON to restore") }, minLines = 3)
+                OutlinedButton(onClick = {
+                    try { repo.importAll(restoreText); message = "Backup restored on this device."; restoreText = "" }
+                    catch (_: Exception) { message = "Invalid backup JSON. No data was changed." }
+                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Restore, null); Text("Restore Backup") }
+                if (message.isNotBlank()) Text(message, color = ArkGreen, fontSize = 11.sp)
+            }
         }
     }
 }
