@@ -164,7 +164,26 @@ private class LocalAdminRepository(context: Context) {
         prefs.edit().putString(section, array.toString()).apply()
     }
     fun exportAll(): String { val root = JSONObject(); prefs.all.forEach { (key, value) -> if (value is String) try { root.put(key, JSONArray(value)) } catch (_: Exception) { } }; return root.toString(2) }
-    fun importAll(raw: String) { val root = JSONObject(raw); val entries = mutableListOf<Pair<String, String>>(); val keys = root.keys(); while (keys.hasNext()) { val key = keys.next(); val array = root.optJSONArray(key) ?: throw IllegalArgumentException("Invalid backup section: $key"); entries.add(key to array.toString()) }; val editor = prefs.edit(); entries.forEach { (key, value) -> editor.putString(key, value) }; editor.apply() }
+    fun importAll(raw: String) {
+        val root = JSONObject(raw)
+        val entries = mutableListOf<Pair<String, String>>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = root.optJSONArray(key) ?: throw IllegalArgumentException("Invalid backup section: $key")
+            val ids = mutableSetOf<String>()
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: throw IllegalArgumentException("Invalid record in $key")
+                val id = item.optString("id")
+                if (id.isBlank() || !ids.add(id)) throw IllegalArgumentException("Missing or duplicate record ID in $key")
+            }
+            entries.add(key to array.toString())
+        }
+        val editor = prefs.edit()
+        prefs.all.forEach { (key, value) -> if (value is String) editor.remove(key) }
+        entries.forEach { (key, value) -> editor.putString(key, value) }
+        if (!editor.commit()) throw IllegalStateException("Backup restore could not be committed")
+    }
 }
 
 private data class AdminSection(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
@@ -207,6 +226,7 @@ private fun ArkOwnerApp() {
     val stack = remember { mutableStateListOf("dashboard") }
     val page = stack.last()
     var canWebBack by remember { mutableStateOf(false) }
+    var dataRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val web = remember {
         WebView(context).apply {
@@ -246,7 +266,7 @@ private fun ArkOwnerApp() {
         Box(Modifier.fillMaxSize().padding(padding).background(ArkCream)) {
             when (tab) {
                 0 -> AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = { if (it.url == null) it.loadUrl(ArkWebsiteUrl) })
-                1 -> AdminRouter(page, ::back) { stack.add(it) }
+                1 -> AdminRouter(page, ::back, { stack.add(it) }, { dataRevision++ }, dataRevision)
                 2 -> BookingManager(context)
                 else -> SettingsManager(context)
             }
@@ -274,15 +294,15 @@ private fun BrandHeader(title: String, subtitle: String, back: (() -> Unit)? = n
 }
 
 @Composable
-private fun AdminRouter(page: String, back: () -> Unit, open: (String) -> Unit) {
+private fun AdminRouter(page: String, back: () -> Unit, open: (String) -> Unit, onSaved: () -> Unit, dataRevision: Int) {
     when {
         page == "dashboard" -> MainControlCenter(open)
         page == "overview" -> OverviewPage(back)
         page.startsWith("section:") -> {
             val section = adminSections.firstOrNull { it.id == page.removePrefix("section:") }
-            if (section != null) SectionPage(section, back, { open(it) })
+            if (section != null) SectionPage(section, back, { open(it) }, dataRevision)
         }
-        page.startsWith("form:") -> { val parts = page.split(":"); EditPage(parts.getOrElse(1) { "" }, parts.getOrNull(2)?.takeIf { it != "new" }, back, parts.getOrNull(3)) }
+        page.startsWith("form:") -> { val parts = page.split(":"); EditPage(parts.getOrElse(1) { "" }, parts.getOrNull(2)?.takeIf { it != "new" }, back, parts.getOrNull(3), onSaved) }
         else -> MainControlCenter(open)
     }
 }
@@ -381,11 +401,11 @@ private fun OverviewPage(back: () -> Unit) {
 }
 
 @Composable
-private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit) {
+private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> Unit, dataRevision: Int) {
     val context = LocalContext.current
     val repository = remember { LocalAdminRepository(context) }
     var refresh by remember { mutableIntStateOf(0) }
-    val records = remember(item.id, refresh) { repository.all(item.id) }
+    val records = remember(item.id, refresh, dataRevision) { repository.all(item.id) }
     var search by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
     val choices = when (item.id) {
@@ -461,7 +481,7 @@ private fun SectionPage(item: AdminSection, back: () -> Unit, open: (String) -> 
     }
 
 @Composable
-private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialType: String? = null) {
+private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialType: String? = null, onSaved: () -> Unit) {
     val context = LocalContext.current
     val repository = remember { LocalAdminRepository(context) }
     val section = adminSections.firstOrNull { it.id == id }
@@ -513,12 +533,35 @@ private fun EditPage(id: String, recordId: String?, back: () -> Unit, initialTyp
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showPreview = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Visibility, null); Text("Preview") }
                 Button(onClick = {
-                    val requiredMissing = when (id) { "therapies" -> values["Name"].isNullOrBlank(); "rates" -> values["Item / Package Name"].isNullOrBlank() || values["Permanent Default Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null || (values["Rate Mode"].equals("Manual", true) && values["Manual Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null); "offers" -> values["Offer Title"].isNullOrBlank(); else -> false }
-                    if (requiredMissing) message = when (id) { "therapies" -> "Please enter a name before saving."; "rates" -> "Enter an item name and valid numeric default rate. Manual mode also needs a valid manual rate."; else -> "Please complete the required fields." }
+                    val requiredMissing = when (id) {
+                        "therapies" -> values["Name"].isNullOrBlank()
+                        "rates" -> values["Item / Package Name"].isNullOrBlank() || values["Permanent Default Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null || (values["Rate Mode"].equals("Manual", true) && values["Manual Rate (₹)"].orEmpty().replace(",", "").toDoubleOrNull() == null)
+                        "offers" -> values["Offer Title"].isNullOrBlank() || values["Discount Value"].orEmpty().replace("%", "").replace(",", "").toDoubleOrNull() == null
+                        "gallery" -> values["Image Title"].isNullOrBlank() || values["Image URL"].isNullOrBlank()
+                        "content" -> values["Page / Section"].isNullOrBlank() || values["Section Heading"].isNullOrBlank()
+                        "forms" -> values["Form Title"].isNullOrBlank()
+                        "hours" -> values["Day"].isNullOrBlank() || (values["Special Hours"].isNullOrBlank() && (values["Opening Time"].isNullOrBlank() || values["Closing Time"].isNullOrBlank()))
+                        "contact" -> values["Phone"].isNullOrBlank() && values["WhatsApp"].isNullOrBlank()
+                        "branding" -> values.values.none { it.isNotBlank() }
+                        else -> false
+                    }
+                    if (requiredMissing) message = when (id) {
+                        "therapies" -> "Please enter a therapy or service name."
+                        "rates" -> "Enter an item name and valid numeric default rate. Manual mode also needs a valid manual rate."
+                        "offers" -> "Enter an offer title and a valid numeric discount value."
+                        "gallery" -> "Enter an image title and choose or enter an image."
+                        "content" -> "Choose a page/section and enter its heading."
+                        "forms" -> "Enter a form title."
+                        "hours" -> "Enter a day and opening/closing times, or special hours."
+                        "contact" -> "Enter at least a phone number or WhatsApp number."
+                        "branding" -> "Choose at least one branding image."
+                        else -> "Please complete the required fields."
+                    }
                     else {
                         if (id == "therapies") values["Type"] = if (values["Type"].equals("Service", true)) "Service" else "Therapy"
                         if (id == "rates") values["Rate Mode"] = if (values["Rate Mode"].equals("Manual", true)) "Manual" else "Default"
                         repository.save(id, recordId, values.toMap())
+                        onSaved()
                         back()
                     }
                 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Icon(Icons.Rounded.Save, null); Text("Save") }
@@ -552,7 +595,7 @@ private fun BookingManager(context: Context) {
                     var enabled by remember(label) { mutableStateOf(saved?.optString("Enabled")?.toBooleanStrictOrNull() ?: (label == "WhatsApp Booking")) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, color = ArkInk, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                        Switch(checked = enabled, onCheckedChange = { value -> enabled = value; repo.save("booking_preferences", saved?.optString("id"), mapOf("Destination" to label, "Enabled" to value.toString())) })
+                        Switch(checked = enabled, onCheckedChange = { value -> enabled = value; val current = repo.all("booking_preferences").firstOrNull { it.optString("Destination") == label }; repo.save("booking_preferences", current?.optString("id"), mapOf("Destination" to label, "Enabled" to value.toString())) })
                     }
                 }
             }
