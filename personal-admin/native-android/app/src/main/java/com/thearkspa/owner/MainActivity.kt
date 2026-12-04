@@ -226,6 +226,8 @@ private fun ArkOwnerApp(onLock: () -> Unit) {
     val stack = remember { mutableStateListOf("dashboard") }
     val page = stack.last()
     var canWebBack by remember { mutableStateOf(false) }
+    var webLoading by remember { mutableStateOf(true) }
+    var webError by remember { mutableStateOf<String?>(null) }
     var dataRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val web = remember {
@@ -245,7 +247,20 @@ private fun ArkOwnerApp(onLock: () -> Unit) {
                     try { context.startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) { }
                     return true
                 }
-                override fun onPageFinished(view: WebView, url: String?) { canWebBack = view.canGoBack() }
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    webLoading = true
+                    webError = null
+                }
+                override fun onPageFinished(view: WebView, url: String?) {
+                    webLoading = false
+                    canWebBack = view.canGoBack()
+                }
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) {
+                        webLoading = false
+                        webError = error.description.toString()
+                    }
+                }
             }
             loadUrl(ArkWebsiteUrl)
         }
@@ -266,7 +281,18 @@ private fun ArkOwnerApp(onLock: () -> Unit) {
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).background(ArkCream)) {
             when (tab) {
-                0 -> AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = { if (it.url == null) it.loadUrl(ArkWebsiteUrl) })
+                0 -> Box(Modifier.fillMaxSize()) {
+                    AndroidView(factory = { web }, modifier = Modifier.fillMaxSize(), update = { if (it.url == null) it.loadUrl(ArkWebsiteUrl) })
+                    if (webLoading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = ArkGold)
+                    if (webError != null) {
+                        Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.CloudOff, null, tint = ArkGold, modifier = Modifier.size(36.dp))
+                            Text("Website could not be loaded", color = ArkInk, fontWeight = FontWeight.Bold)
+                            Text(webError.orEmpty(), color = ArkMuted, fontSize = 11.sp)
+                            Button(onClick = { webError = null; webLoading = true; web.reload() }, colors = ButtonDefaults.buttonColors(containerColor = ArkGreen)) { Text("Retry") }
+                        }
+                    }
+                }
                 1 -> AdminRouter(page, ::back, { stack.add(it) }, { dataRevision++ }, dataRevision)
                 2 -> BookingManager(context)
                 else -> SettingsManager(context, onLock)
